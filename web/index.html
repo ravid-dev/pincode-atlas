@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>pincode-atlas · Bengaluru PIN code map</title>
+  <meta name="description" content="Open map of Bengaluru's PIN codes, BBMP wards and DIGIPIN. Click anywhere to see the PIN, post office, wards and DIGIPIN.">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.css"
+        integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous">
+  <link rel="stylesheet" href="src/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.js"
+          integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/dist/pmtiles.js"
+          integrity="sha384-pbKNZbDshUsLnZMIVsn/t+j3xEY9PGfuX5Z22l5rcy/obXz3EwaMx1F5d9sRsJMn" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="map" role="application" aria-label="Map of Bengaluru PIN codes"></div>
+
+  <aside id="panel">
+    <header>
+      <h1>pincode-atlas <span class="tag">Bengaluru</span></h1>
+      <form id="search" autocomplete="off">
+        <label for="q" class="visually-hidden">Search a PIN code or DIGIPIN</label>
+        <input id="q" name="q" type="search" placeholder="PIN (560034) or DIGIPIN" inputmode="text">
+        <button type="submit">Go</button>
+      </form>
+      <p id="search-msg" role="status"></p>
+    </header>
+
+    <section id="details" aria-live="polite">
+      <p class="hint">Click anywhere on the map to see its PIN code, post office, wards and DIGIPIN.</p>
+    </section>
+
+    <section id="layers">
+      <h2>Layers</h2>
+      <label><input type="checkbox" id="t-pins" checked> PIN codes (shaded by population density)</label>
+      <label><input type="checkbox" id="t-w198"> BBMP wards, 198 (2009)</label>
+      <label><input type="checkbox" id="t-w243"> BBMP wards, 243 (2022)</label>
+      <div id="legend" aria-hidden="true">
+        <span>Fewer people / km²</span><i></i><span>More</span>
+      </div>
+      <p class="note">Population is a rough relative estimate from ward census counts. PIN boundaries are India Post's 2014 data, so some recent PINs are missing.</p>
+    </section>
+
+    <footer>
+      <a href="https://github.com/ravid-dev/pincode-atlas">Open source on GitHub</a> ·
+      Data: Department of Posts, BBMP, KSRSAC via <a href="https://datameet.org">Datameet</a> (CC BY-SA 2.5 IN) ·
+      DIGIPIN algorithm: India Post (Apache-2.0)
+    </footer>
+  </aside>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
