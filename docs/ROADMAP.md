@@ -6,15 +6,18 @@
 - [x] Validate Bengaluru PIN polygons against the published BBMP/PIN overlay map (`scripts/validate.py`)
 - [x] Pipeline: GeoJSON → GeoParquet + PMTiles + JSON lookup (`scripts/build.py`)
 - [ ] Replace ward-based population with gridded population (WorldPop)
-- [ ] Port India Post's DIGIPIN encode/decode to browser JS + Python, with tests against the official reference
+- [x] Port India Post's DIGIPIN encode/decode to browser JS, tested against the official reference (`web/src/digipin.js`)
+- [ ] DIGIPIN port to Python
 - [ ] Bundle the All India Pincode Directory (data.gov.in) for offline PIN → post office lookup
 - [ ] Check whether "Know Your PIN Code" boundaries are downloadable; otherwise use them for validation
 
 ## Phase 1 — Bengaluru MVP
-- [ ] MapLibre map with PIN polygons and labels
-- [ ] Ward layer overlay (BBMP 198 wards + GBA wards)
-- [ ] Click-to-inspect: PIN, post office, DIGIPIN, ward
-- [ ] Search by PIN / locality
+- [x] MapLibre map with PIN polygons and labels (`web/`)
+- [x] Ward layer overlay (BBMP 198 + 243 wards; GBA corporations still to add)
+- [x] Click-to-inspect: PIN, post office, DIGIPIN, wards
+- [x] Search by PIN and DIGIPIN
+- [ ] Search by locality name
+- [x] GitHub Pages deploy (`.github/workflows/pages.yml`)
 - [ ] One POI layer: ATMs + bank branches (Overture + OSM)
 
 ## Phase 2 — Location intelligence
