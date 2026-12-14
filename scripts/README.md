@@ -24,7 +24,7 @@ Requirements: Python 3.11+, `pip install -r requirements.txt`, and [tippecanoe](
 | File | Format | Contents |
 |---|---|---|
 | `bengaluru.pmtiles` | PMTiles (vector, z8–14) | Layers `pins`, `wards_198`, `wards_243` for the map |
-| `pins.parquet` | GeoParquet | `pin`, `office_name`, `area_km2`, `label_lon/lat`, `population_est`, `bbmp_coverage`, geometry |
+| `pins.parquet` | GeoParquet | `pin`, `office_name` (cleaned), `office_name_raw` (as in source), `area_km2`, `label_lon/lat`, `population_est`, `bbmp_coverage`, geometry |
 | `wards_198.parquet` | GeoParquet | BBMP 198 wards (2009 delimitation) with `population_delim` |
 | `wards_243.parquet` | GeoParquet | BBMP 243 wards (2022 delimitation) |
 | `pin_ward_overlap.parquet` | Parquet | `pin`, `ward_set`, `ward_no`, `ward_name`, `overlap_km2`, `share_of_pin`, `share_of_ward` |

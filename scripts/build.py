@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -35,12 +36,49 @@ MIN_SHARE_OF_PIN = 0.005  # 0.5% of the PIN's area
 MIN_OVERLAP_KM2 = 0.01
 
 
+# The 2014 source names carry internal notes ("(Good)", "MDG", office grades like
+# SO/HO, a stray PIN) and mixed casing. clean_office_name() strips those; the raw
+# name is kept in office_name_raw.
+_NOISE = re.compile(
+    r"\(?\bgood\b\)?|\bmdg\b|\bpost office\b|\bp\.?o\b\.?|\bs\.?o\b\.?|\bh\.?o\b\.?|\b\d{6}\b",
+    re.IGNORECASE,
+)
+_KEEP_UPPER = {"BSK", "HSR", "HAL", "BIAL", "GPO", "MSRIT", "RMV", "RVV", "KG", "GKVK", "JC", "RT", "DR", "HKP",
+               "II", "III", "IIND", "VI", "CV", "DK", "JP"}
+# Spelling fixes for obvious typos in the source (raw name is preserved).
+_FIXES = {"Aduogdi": "Adugodi", "Carmelram": "Carmelaram", "Gargens": "Gardens", "Arbic": "Arabic",
+          "Koramangla": "Koramangala", "Jay Nagar": "Jayanagar", "Agram": "Agaram", "H A Form": "HA Farm",
+          "Rajajinagar New": "Rajajinagar", "St.thomas": "St. Thomas", "G K V K": "GKVK",
+          "R M V IIND": "RMV 2nd", "White Field": "Whitefield"}
+
+
+def clean_office_name(raw: str) -> str:
+    s = _NOISE.sub(" ", raw)
+    s = re.sub(r"[()]", " ", s)
+    s = re.sub(r"\s+", " ", s).strip(" .-")
+    words = []
+    for w in s.split(" "):
+        up = w.upper().rstrip(".")
+        if up in _KEEP_UPPER or len(up) == 1:
+            words.append(up)
+        elif re.fullmatch(r"\d+(st|nd|rd|th)", w, re.IGNORECASE):
+            words.append(w.lower())
+        else:
+            words.append(w[:1].upper() + w[1:].lower())
+    s = " ".join(words)
+    for bad, good in _FIXES.items():
+        s = re.sub(rf"\b{re.escape(bad)}\b", good, s)
+    return s
+
+
 def load_pins() -> gpd.GeoDataFrame:
     g = gpd.read_file(RAW / "pin_boundaries_bengaluru.geojson").to_crs(WGS84)
+    raw = g["area_name"].str.strip()
     out = gpd.GeoDataFrame(
         {
             "pin": g["pin_code"].astype(int).astype(str).str.zfill(6),
-            "office_name": g["area_name"].str.strip(),
+            "office_name": raw.map(clean_office_name),
+            "office_name_raw": raw,
             "source": "pin_boundaries_bengaluru",
         },
         geometry=g.geometry.make_valid(),
