@@ -6,3 +6,6 @@ dist/
 data/raw/
 data/build/
 *.pmtiles
+web/data/
+__pycache__/
+.pytest_cache/
