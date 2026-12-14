@@ -5,6 +5,8 @@
 Click anywhere in India and see the PIN code, its delivery post office, the DIGIPIN, the municipal ward and the district — and how they overlap. Layer open data (ATMs, bank branches, hospitals, pharmacies, schools, EV chargers, population) on top, or upload your own CSV to find coverage gaps per PIN.
 
 > Status: early stage. Bengaluru is the pilot city; national coverage follows.
+>
+> **Live map:** https://ravid-dev.github.io/pincode-atlas/ (Bengaluru)
 
 ## Why
 
@@ -18,6 +20,15 @@ India's 6-digit PIN codes don't line up with wards, taluks or districts. One PIN
 - **Layers**: bank branches, ATMs, hospitals, pharmacies, schools, EV chargers, population estimates
 - **Bring your own data**: upload a CSV of your outlets — processed entirely in your browser — and see coverage and gaps per PIN
 - **Library**: offline JS/Python package for lat/long ↔ PIN ↔ DIGIPIN conversion
+
+## Run it yourself
+
+```
+pip install -r requirements.txt   # plus tippecanoe: brew install tippecanoe
+make serve                        # fetch + build the data, then open http://localhost:8000
+```
+
+See [`scripts/README.md`](scripts/README.md) for the data pipeline and [`web/README.md`](web/README.md) for the map.
 
 ## Architecture
 
