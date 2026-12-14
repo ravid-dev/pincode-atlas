@@ -1,0 +1,32 @@
+{
+  "_comment": "Pinned raw inputs. Every source is fetched at a fixed commit and verified by SHA-256. Add new sources here and document them in data/sources/README.md.",
+  "sources": [
+    {
+      "id": "pin_boundaries_bengaluru",
+      "description": "Bengaluru PIN code boundaries (India Post / NIC post-office utility, 2014), via Datameet",
+      "url": "https://raw.githubusercontent.com/datameet/PincodeBoundary/3e541f3264f31c7098387db05476f5106733eaeb/Bangalore/boundary.geojson",
+      "sha256": "7c3c6691269d2c6c4f0f8647ff9503695a7db8ea2ecf9f38165d394bc28a4e38",
+      "licence": "CC BY-SA 2.5 India",
+      "attribution": "Department of Posts / NIC, compiled by Datameet",
+      "path": "pin_boundaries_bengaluru.geojson"
+    },
+    {
+      "id": "wards_bbmp_198",
+      "description": "BBMP 198 ward boundaries (2009 delimitation) with the delimitation-census population per ward, via Datameet",
+      "url": "https://raw.githubusercontent.com/datameet/Municipal_Spatial_Data/9b4d1c2ece54cdeb6f5e8bad9ccad7844f783b17/Bangalore/BBMP_oldWards.geojson",
+      "sha256": "06263e1a1e72fc58844a635c0b95e490962321e8489b476f2379771ce5128633",
+      "licence": "CC BY-SA 2.5 India",
+      "attribution": "BBMP, compiled by Datameet / Open Bangalore",
+      "path": "wards_bbmp_198.geojson"
+    },
+    {
+      "id": "wards_bbmp_243",
+      "description": "BBMP 243 ward boundaries (2022 delimitation) from KSRSAC, via Datameet",
+      "url": "https://raw.githubusercontent.com/datameet/Municipal_Spatial_Data/9b4d1c2ece54cdeb6f5e8bad9ccad7844f783b17/Bangalore/BBMP.geojson",
+      "sha256": "4a1186d15da9396c259a2c01b135ee5e903948d45de6e91c49e0ddd72f359a7b",
+      "licence": "CC BY-SA 2.5 India",
+      "attribution": "KSRSAC, compiled by Datameet",
+      "path": "wards_bbmp_243.geojson"
+    }
+  ]
+}
