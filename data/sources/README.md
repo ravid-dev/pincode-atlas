@@ -2,6 +2,20 @@
 
 Every layer must come from an openly licensed source. Record the source, licence, date fetched and any processing here before adding a layer.
 
+## In use (Bengaluru pilot)
+
+Pinned by commit and SHA-256 in [`scripts/sources.json`](../../scripts/sources.json).
+
+| Layer | Source | Licence | Notes |
+|---|---|---|---|
+| PIN boundaries, Bengaluru (101 PINs) | Department of Posts / NIC post-office utility (2014), via [datameet/PincodeBoundary](https://github.com/datameet/PincodeBoundary) | CC BY-SA 2.5 India | Dated: newer PINs missing. See `data/reports/bengaluru_validation.md` |
+| BBMP wards, 198 (2009 delimitation) | BBMP, via [datameet/Municipal_Spatial_Data](https://github.com/datameet/Municipal_Spatial_Data) | CC BY-SA 2.5 India | Includes delimitation-census population per ward |
+| BBMP wards, 243 (2022 delimitation) | KSRSAC, via [datameet/Municipal_Spatial_Data](https://github.com/datameet/Municipal_Spatial_Data) | CC BY-SA 2.5 India | |
+
+Because these inputs are share-alike, the built data files (`data/build/`) are shared under CC BY-SA 2.5 India with the attribution above.
+
+## Planned
+
 | Layer | Source | Licence | Notes |
 |---|---|---|---|
 | PIN code boundaries | Department of Posts — "Delivery Post Office Pincode Boundary" GeoJSON (data.gov.in / AIKosh); Datameet mirrors | GODL-India | Some official links have returned 404; keep a checksummed mirror |
