@@ -79,3 +79,17 @@ def test_slivers_are_dropped():
         crs=build.WGS84,
     )
     assert build.overlaps(p, build._add_metrics(sliver), "test").empty
+
+
+@pytest.mark.parametrize("raw,clean", [
+    ("Koramangala po", "Koramangala"),
+    ("Bangalore City MDG (Good)", "Bangalore City"),
+    ("good koramangla VI Bk 560095", "Koramangala VI Bk"),
+    ("NEW THIPPASANDRA", "New Thippasandra"),
+    ("BSK II stage (good)", "BSK II Stage"),
+    ("MUSEUM ROAD S.O.", "Museum Road"),
+    ("Jay nagar 3rd block", "Jayanagar 3rd Block"),
+    ("Bangalore GPO", "Bangalore GPO"),
+])
+def test_clean_office_name(raw, clean):
+    assert build.clean_office_name(raw) == clean
