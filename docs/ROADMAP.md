@@ -1,9 +1,11 @@
 # Roadmap
 
 ## Phase 0 — Foundations
-- [ ] Mirror PIN boundary GeoJSON with checksums
-- [ ] Validate Bengaluru PIN polygons against the published BBMP/PIN overlay map
-- [ ] Pipeline: GeoJSON → PMTiles
+- [x] Pinned, checksummed fetch of Bengaluru PIN boundaries and BBMP wards (`scripts/fetch.py`)
+- [ ] Add the all-India PIN boundary GeoJSON (data.gov.in) to `sources.json`
+- [x] Validate Bengaluru PIN polygons against the published BBMP/PIN overlay map (`scripts/validate.py`)
+- [x] Pipeline: GeoJSON → GeoParquet + PMTiles + JSON lookup (`scripts/build.py`)
+- [ ] Replace ward-based population with gridded population (WorldPop)
 - [ ] Port India Post's DIGIPIN encode/decode to browser JS + Python, with tests against the official reference
 - [ ] Bundle the All India Pincode Directory (data.gov.in) for offline PIN → post office lookup
 - [ ] Check whether "Know Your PIN Code" boundaries are downloadable; otherwise use them for validation
