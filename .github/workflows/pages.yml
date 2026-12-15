@@ -19,6 +19,8 @@ concurrency:
 
 env:
   TIPPECANOE_VERSION: "2.79.0"
+  # Fail the build (and keep the last good site) if OpenStreetMap places cannot be fetched
+  POI_REQUIRED: "1"
 
 jobs:
   build:
@@ -57,6 +59,11 @@ jobs:
 
       - name: Fetch, build and validate data
         run: make all
+
+      - name: Show places summary
+        run: |
+          grep -v '"query"' data/raw/osm_poi_bengaluru.meta.json
+          sed -n '/Points of interest/,$p' data/reports/bengaluru_validation.md
 
       - name: Test (pipeline + DIGIPIN against India Post's reference)
         run: |
