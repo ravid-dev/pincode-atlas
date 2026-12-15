@@ -187,8 +187,9 @@ def main() -> int:
                 "(`data/build/registry_hospitals_not_in_osm.csv`): candidates that are missing from "
                 "OpenStreetMap, closed, or mapped under another name or category.",
                 "",
-                "\"Not in the registry\" is not the same as wrong: the registry has not been refreshed "
-                "recently, and many OSM \"hospitals\" are clinics or nursing homes the registry does not list.",
+                "\"Not in the registry\" is not the same as wrong: many OSM \"hospitals\" are clinics or "
+                "nursing homes the directory does not list, some are listed under a different name, and "
+                "424 directory entries have no coordinates, so they can only be matched by PIN.",
                 "",
             ]
 
