@@ -7,7 +7,10 @@ Outputs (all static files, no database server):
   wards_243.parquet        GeoParquet: BBMP 243 wards (2022)
   pin_ward_overlap.parquet Which wards each PIN overlaps, with area shares
   pins.json                Small lookup index: PIN -> office, area, centre, wards, rough population estimate, POI counts
-  poi.parquet              GeoParquet: OpenStreetMap points of interest with the PIN each falls in (if fetched)
+  poi.parquet              GeoParquet: OpenStreetMap points of interest with the PIN each falls in (if fetched);
+                           hospitals also carry their match against the official NHP hospital registry
+  registry_hospitals_not_in_osm.csv
+                           Official registry hospitals that no OSM hospital matched
   poi_categories.json      POI category ids, labels, colours and counts, for the map
   bengaluru.pmtiles        Vector tiles with layers: pins, wards_198, wards_243, poi
 
@@ -165,6 +168,7 @@ def population_estimate(ov: pd.DataFrame, wards_198: gpd.GeoDataFrame) -> pd.Dat
 
 
 POI_RAW = RAW / "osm_poi_bengaluru.json"
+NHP_HOSPITALS = ROOT / "data" / "reference" / "nhp_hospitals_bengaluru.csv"
 POI_CATEGORIES = ROOT / "scripts" / "poi_categories.json"
 POI_MINZOOM = 11  # POIs only go into tiles from this zoom; the map shows them from here too
 
@@ -229,12 +233,34 @@ def load_poi(pins: gpd.GeoDataFrame) -> gpd.GeoDataFrame | None:
     return assign_pins(poi, pins)
 
 
+def verify_hospitals(poi: gpd.GeoDataFrame, pins: gpd.GeoDataFrame) -> tuple[gpd.GeoDataFrame, pd.DataFrame | None]:
+    """Match OSM hospitals against the official NHP registry extract (if present)."""
+    if not NHP_HOSPITALS.exists():
+        return poi, None
+    import registry_match  # local module in scripts/
+
+    reg = pd.read_csv(NHP_HOSPITALS, dtype={"pincode": str})
+    h = poi[poi["category"] == "hospital"]
+    matched, unmatched = registry_match.match(
+        pd.DataFrame(h[["osm_id", "name", "lat", "lon", "pin", "addr_postcode"]]), reg)
+    cols = [c for c in matched.columns if c.startswith("registry_")]
+    poi = poi.merge(matched[["osm_id", *cols]], on="osm_id", how="left")
+    # Registry entries nobody matched: where are they (by their own coordinates, if usable)?
+    u = unmatched.copy()
+    ok = u["coords_ok"].astype(bool)
+    pts = gpd.GeoDataFrame(u[ok], geometry=gpd.points_from_xy(u.loc[ok, "lon"], u.loc[ok, "lat"]), crs=WGS84)
+    within = gpd.sjoin(pts, pins[["pin", "geometry"]], how="left", predicate="within")
+    within = within[~within.index.duplicated()]
+    u["pin_by_location"] = within["pin"].reindex(u.index)
+    return gpd.GeoDataFrame(poi, geometry="geometry", crs=WGS84), u
+
+
 def write_poi_geojson(poi: gpd.GeoDataFrame, path: Path) -> None:
     """Points with a tippecanoe minzoom, so dense POIs never crowd low-zoom tiles."""
     feats = []
     for r in poi.itertuples():
         props = {"category": r.category, "osm_id": r.osm_id}
-        for k in ("name", "brand", "operator", "pin"):
+        for k in ("name", "brand", "operator", "pin", "registry_status", "registry_name"):
             v = getattr(r, k)
             if v is not None and not pd.isna(v):
                 props[k] = str(v)
@@ -314,6 +340,9 @@ def main() -> int:
     poi = load_poi(pins)
     categories = load_categories()
     poi_counts = None
+    registry_unmatched = None
+    if poi is not None:
+        poi, registry_unmatched = verify_hospitals(poi, pins)
     if poi is None:
         if os.environ.get("POI_REQUIRED"):
             raise SystemExit(f"POI_REQUIRED is set but {POI_RAW.relative_to(ROOT)} is missing: run scripts/fetch_poi.py")
@@ -324,11 +353,21 @@ def main() -> int:
         poi.to_parquet(BUILD / "poi.parquet")
         poi_counts = (poi.dropna(subset=["pin"]).groupby(["pin", "category"]).size()
                       .unstack(fill_value=0).reindex(columns=[c["id"] for c in categories], fill_value=0))
+        if "registry_status" in poi:
+            conf = poi[(poi["registry_status"] == "confirmed")].dropna(subset=["pin"]).groupby("pin").size()
+            poi_counts["hospital_confirmed"] = conf.reindex(poi_counts.index, fill_value=0)
+        if registry_unmatched is not None:
+            registry_unmatched.to_csv(BUILD / "registry_hospitals_not_in_osm.csv", index=False)
     totals = poi["category"].value_counts() if poi is not None else pd.Series(dtype=int)
-    (BUILD / "poi_categories.json").write_text(json.dumps([
-        {"id": c["id"], "label": c["label"], "colour": c["colour"], "count": int(totals.get(c["id"], 0))}
-        for c in categories
-    ], ensure_ascii=False))
+    cat_json = [{"id": c["id"], "label": c["label"], "colour": c["colour"], "count": int(totals.get(c["id"], 0))}
+                for c in categories]
+    if poi is not None and "registry_status" in poi:
+        # Tell the map that hospitals were checked, and how they came out.
+        vc = poi.loc[poi["category"] == "hospital", "registry_status"].value_counts()
+        for c in cat_json:
+            if c["id"] == "hospital":
+                c["registry"] = {k: int(v) for k, v in vc.items()}
+    (BUILD / "poi_categories.json").write_text(json.dumps(cat_json, ensure_ascii=False))
 
     pins.to_parquet(BUILD / "pins.parquet")
     w198.to_parquet(BUILD / "wards_198.parquet")

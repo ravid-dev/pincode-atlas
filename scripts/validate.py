@@ -7,6 +7,7 @@ Checks:
   3. How much of BBMP (198-ward area) is covered by PIN polygons
   4. PINs on the published BBMP/PIN overlay map vs PINs in our data
   5. Points of interest: counts per category, share inside a PIN, postcode tag agreement
+  6. Hospitals: how many OSM hospitals the official registry confirms
 
 Exit code is 1 if a hard check (1) fails; the other checks are reported for review.
 Usage: python scripts/validate.py
@@ -155,6 +156,41 @@ def main() -> int:
             mm = f"{int(r.postcode_mismatch)} ({r.postcode_mismatch / r.with_postcode:.0%})" if r.with_postcode else "–"
             lines.append(f"| {cat} | {int(r.total)} | {int(r.in_pin)} | {int(r.named)} | {int(r.with_postcode)} | {mm} |")
         lines.append("")
+
+    # 6. Hospitals checked against the official registry
+    if poi_path.exists():
+        poi = gpd.read_parquet(poi_path)
+        if "registry_status" in poi:
+            h = poi[poi["category"] == "hospital"]
+            vc = h["registry_status"].value_counts()
+            n = len(h)
+            unmatched_path = BUILD / "registry_hospitals_not_in_osm.csv"
+            reg_total = len(pd.read_csv(ROOT / "data" / "reference" / "nhp_hospitals_bengaluru.csv"))
+            n_unmatched = len(pd.read_csv(unmatched_path)) if unmatched_path.exists() else 0
+            pct = lambda k: f"{vc.get(k, 0)} ({vc.get(k, 0) / n:.0%})" if n else "0"
+            lines += [
+                "## 6. Hospitals checked against the official registry",
+                "",
+                "OpenStreetMap hospitals matched to the National Health Portal hospital directory "
+                "(Ministry of Health and Family Welfare, via data.gov.in; extract in "
+                "`data/reference/nhp_hospitals_bengaluru.csv`). See `scripts/registry_match.py` for the rules.",
+                "",
+                "| Result | OSM hospitals |",
+                "|---|---|",
+                f"| Confirmed (strong name match, within 500 m or same PIN) | {pct('confirmed')} |",
+                f"| Possible (weaker name match or loosely located; needs a look) | {pct('possible')} |",
+                f"| Not in the registry | {pct('not_in_registry')} |",
+                f"| Unnamed in OSM (cannot be checked) | {pct('unnamed')} |",
+                f"| **Total** | **{n}** |",
+                "",
+                f"{n_unmatched} of {reg_total} registry hospitals matched no OSM hospital "
+                "(`data/build/registry_hospitals_not_in_osm.csv`): candidates that are missing from "
+                "OpenStreetMap, closed, or mapped under another name or category.",
+                "",
+                "\"Not in the registry\" is not the same as wrong: the registry has not been refreshed "
+                "recently, and many OSM \"hospitals\" are clinics or nursing homes the registry does not list.",
+                "",
+            ]
 
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text("\n".join(lines))
