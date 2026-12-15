@@ -14,7 +14,7 @@ Pinned by commit and SHA-256 in [`scripts/sources.json`](../../scripts/sources.j
 
 | Places: hospitals, pharmacies, schools, supermarkets, petrol pumps, EV charging | [OpenStreetMap](https://www.openstreetmap.org) via the Overpass API, fetched at build time (`scripts/fetch_poi.py`) | ODbL 1.0 | Live data; tag mapping in `scripts/poi_categories.json`. Attribution: © OpenStreetMap contributors |
 
-| Official hospital registry (for checking OSM hospitals) | National Health Portal hospital directory (MoHFW) via data.gov.in; Bengaluru extract committed as `data/reference/nhp_hospitals_bengaluru.csv` | GODL-India | Needs a data.gov.in sign-in to download, so it is a committed snapshot, not fetched in CI. The publisher does not state when it was last updated; 424 of 1,082 Bengaluru entries lack coordinates, and the stated PIN matches the entry's location only ~60% of the time |
+| Official hospital registry (for checking OSM hospitals) | National Health Portal hospital directory (MoHFW) via data.gov.in; Bengaluru extract committed as `data/reference/nhp_hospitals_bengaluru.csv` | GODL-India | Needs a data.gov.in sign-in to download, so it is a committed snapshot, not fetched in CI. data.gov.in shows it as updated on 11/08/2026 (11 August 2026); the snapshot was downloaded on 15 Dec 2026. 424 of 1,082 Bengaluru entries lack coordinates, and the stated PIN matches the entry's location only ~60% of the time |
 
 Because these inputs are share-alike, the built data files (`data/build/`) are shared under CC BY-SA 2.5 India with the attribution above, except the places data (`poi.parquet` and the `poi` tile layer), which is shared under the ODbL as OpenStreetMap requires.
 
