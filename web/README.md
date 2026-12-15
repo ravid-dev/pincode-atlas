@@ -20,6 +20,7 @@ make serve        # builds the data, copies it to web/data/, serves http://local
 - BBMP ward overlays (198 wards from 2009, 243 wards from 2022)
 - Click anywhere: PIN, post office, DIGIPIN of that point, wards the PIN overlaps
 - Places from OpenStreetMap from zoom 11: hospitals, pharmacies, schools, supermarkets, petrol pumps, EV charging, each with its own toggle; click a place for its PIN, DIGIPIN and an OpenStreetMap link; the PIN panel counts places per category
+- Hospitals checked against the official National Health Portal directory: confirmed ones have a dark ring, the place panel says confirmed, possible match, or not in the registry, and a switch shows only confirmed hospitals
 - Search by PIN (`560034`) or DIGIPIN (`4P3JM8KL7C`, hyphens optional)
 - Shareable links: `?pin=560034` selects a PIN; `#map=zoom/lat/lon` keeps the view
 - Works on phones (panel becomes a bottom sheet)
