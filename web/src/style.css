@@ -59,6 +59,12 @@ dd { margin: 0; }
 .poi-counts b { margin-left: auto; font-variant-numeric: tabular-nums; }
 .poi-kind { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin: 0 0 4px; }
 #details a { color: var(--accent); }
+#poi-toggles label.sub { padding-left: 26px; font-size: 13px; color: var(--muted); }
+.registry { font-size: 13px; line-height: 1.45; padding: 8px 10px; border-radius: 6px; margin: 0 0 10px; background: #f3f4f6; }
+.registry .note { display: block; margin-top: 4px; font-size: 12px; }
+.registry-confirmed { background: #ecfdf5; border-left: 3px solid #059669; }
+.registry-possible { background: #fffbeb; border-left: 3px solid #d97706; }
+.registry-not_in_registry { background: #f3f4f6; border-left: 3px solid #9ca3af; }
 #legend { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-top: 10px; }
 #legend i { flex: 1; height: 10px; border-radius: 3px; background: linear-gradient(90deg, #fff7d6, #fdcf73, #f58b3c, #d9481a, #8c1d0f); }
 

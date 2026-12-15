@@ -22,6 +22,14 @@ const [style, pins, poiCategories] = await Promise.all([
 const POI = poiCategories.filter((c) => c.count > 0);
 const POI_BY_ID = Object.fromEntries(POI.map((c) => [c.id, c]));
 const POI_MINZOOM = 11;
+// Hospitals checked against the official registry (present only if the build had the registry extract)
+const HOSPITAL_REGISTRY = POI_BY_ID.hospital?.registry ?? null;
+const REGISTRY_TEXT = {
+  confirmed: ["Confirmed", "Listed in the official hospital directory"],
+  possible: ["Possible match", "A similar name in the official directory; worth a look"],
+  not_in_registry: ["Not in the registry", "No match in the official directory (may be newer, a clinic, or listed under another name)"],
+  unnamed: ["Not checked", "No name in OpenStreetMap, so it can't be matched"],
+};
 
 const map = new maplibregl.Map({
   container: "map",
@@ -100,8 +108,12 @@ function addDataLayers() {
       paint: {
         "circle-color": ["match", ["get", "category"], ...POI.flatMap((c) => [c.id, c.colour]), "#666"],
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 2.5, 14, 5, 17, 8],
-        "circle-stroke-color": "#fff",
-        "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 11, 0.5, 15, 1.5],
+        // Registry-confirmed hospitals get a dark ring
+        "circle-stroke-color": ["case", ["==", ["get", "registry_status"], "confirmed"], "#450a0a", "#fff"],
+        // Zoom must be the outermost expression in MapLibre, so the status check goes inside it.
+        "circle-stroke-width": ["interpolate", ["linear"], ["zoom"],
+          11, ["case", ["==", ["get", "registry_status"], "confirmed"], 1.2, 0.5],
+          15, ["case", ["==", ["get", "registry_status"], "confirmed"], 2.5, 1.5]],
       },
     });
     if (hasGlyphs) {
@@ -278,8 +290,10 @@ function render(lngLat, pin) {
 function poiCounts(rec) {
   if (!POI.length) return "";
   const items = POI.map((c) => `<li><span class="dot" style="background:${c.colour}"></span>${esc(c.label)}<b>${rec.poi?.[c.id] ?? 0}</b></li>`).join("");
+  const conf = HOSPITAL_REGISTRY && rec.poi?.hospital
+    ? `<p class="note">${rec.poi.hospital_confirmed ?? 0} of ${rec.poi.hospital} hospitals here are confirmed in the official hospital directory.</p>` : "";
   return `<div class="wards"><h3>Places in this PIN <span class="note">(OpenStreetMap)</span></h3><ul class="poi-counts">${items}</ul>
-    <p class="note">Counts are what volunteers have mapped so far; coverage varies by area.</p></div>`;
+    ${conf}<p class="note">Counts are what volunteers have mapped so far; coverage varies by area.</p></div>`;
 }
 
 function renderPlace(f) {
@@ -304,17 +318,31 @@ function renderPlace(f) {
       <dt>DIGIPIN</dt><dd>${digipinRow(digipin)}</dd>
       <dt>Location</dt><dd>${lat.toFixed(5)}, ${lon.toFixed(5)}</dd>
     </dl>
+    ${p.category === "hospital" && p.registry_status ? registryBox(p) : ""}
     <p class="note"><a href="https://www.openstreetmap.org/${esc(p.osm_id)}" target="_blank" rel="noopener">View or fix on OpenStreetMap</a></p>`;
+}
+
+function registryBox(p) {
+  const [label, text] = REGISTRY_TEXT[p.registry_status] ?? [p.registry_status, ""];
+  const named = p.registry_name && p.registry_status !== "not_in_registry"
+    ? `<br>Listed as <b>${esc(p.registry_name)}</b>` : "";
+  return `<p class="registry registry-${esc(p.registry_status)}"><b>${esc(label)}</b>: ${esc(text)}${named}
+    <span class="note">Source: National Health Portal hospital directory (MoHFW)</span></p>`;
 }
 
 function setupPoiToggles() {
   $("#poi-layers").hidden = false;
   $("#poi-toggles").innerHTML = POI.map((c) => `
     <label><input type="checkbox" data-cat="${c.id}" checked>
-      <span class="dot" style="background:${c.colour}"></span>${esc(c.label)}<span class="count">${INDIA_NUMBER.format(c.count)}</span></label>`).join("");
+      <span class="dot" style="background:${c.colour}"></span>${esc(c.label)}<span class="count">${INDIA_NUMBER.format(c.count)}</span></label>
+    ${c.id === "hospital" && HOSPITAL_REGISTRY ? `<label class="sub"><input type="checkbox" id="only-confirmed">
+      Only hospitals in the official directory<span class="count">${INDIA_NUMBER.format(HOSPITAL_REGISTRY.confirmed ?? 0)}</span></label>` : ""}`).join("");
   const apply = () => {
-    const on = [...document.querySelectorAll("#poi-toggles input:checked")].map((i) => i.dataset.cat);
-    const filter = ["in", ["get", "category"], ["literal", on]];
+    const on = [...document.querySelectorAll("#poi-toggles input[data-cat]:checked")].map((i) => i.dataset.cat);
+    let filter = ["in", ["get", "category"], ["literal", on]];
+    if ($("#only-confirmed")?.checked) {
+      filter = ["all", filter, ["any", ["!=", ["get", "category"], "hospital"], ["==", ["get", "registry_status"], "confirmed"]]];
+    }
     map.setFilter("poi", filter);
     if (map.getLayer("poi-label")) map.setFilter("poi-label", filter);
   };
