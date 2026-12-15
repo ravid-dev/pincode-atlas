@@ -14,6 +14,7 @@ Usage: python scripts/fetch_poi.py [--optional] [--force]
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import sys
 import time
@@ -21,6 +22,9 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+
+# Print immediately, so progress shows up in CI logs while a slow query runs.
+print = functools.partial(print, flush=True)  # noqa: A001
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -36,6 +40,9 @@ ENDPOINTS = [
 ]
 BUFFER_DEG = 0.01  # ~1 km around the PIN polygons
 USER_AGENT = "pincode-atlas (https://github.com/ravid-dev/pincode-atlas)"
+SERVER_TIMEOUT_S = 180  # Overpass gives up on the query after this
+CLIENT_TIMEOUT_S = 200  # we give up waiting for one server after this
+ATTEMPTS_PER_SERVER = 2
 
 
 def bbox_from_pins() -> tuple[float, float, float, float]:
@@ -66,10 +73,10 @@ def build_query(categories: list[dict], bbox: tuple[float, float, float, float])
             by_key.setdefault(key, []).append(rx.strip("^$"))
     parts = [f'nwr["{k}"~"^({"|".join(sorted(set(v)))})$"]({b});' for k, v in sorted(by_key.items())]
     # "out center" gives ways and relations a single point at their centre.
-    return f"[out:json][timeout:300];({''.join(parts)});out center tags;"
+    return f"[out:json][timeout:{SERVER_TIMEOUT_S}];({''.join(parts)});out center tags;"
 
 
-def post(endpoint: str, query: str, timeout: int = 360) -> dict:
+def post(endpoint: str, query: str, timeout: int = CLIENT_TIMEOUT_S) -> dict:
     data = urllib.parse.urlencode({"data": query}).encode()
     req = urllib.request.Request(endpoint, data=data, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -95,7 +102,7 @@ def main() -> int:
     query = build_query(categories, bbox)
     errors = []
     for endpoint in ENDPOINTS:
-        for attempt in range(1, 3):
+        for attempt in range(1, ATTEMPTS_PER_SERVER + 1):
             try:
                 print(f"  fetch   osm_poi <- {endpoint} (attempt {attempt})")
                 t0 = time.time()
@@ -117,6 +124,7 @@ def main() -> int:
                 return 0
             except Exception as e:  # network errors, 429/504 from busy servers, bad JSON
                 errors.append(f"{endpoint}: {e}")
+                print(f"  failed  {endpoint}: {e}")
                 time.sleep(10 * attempt)
     msg = "could not fetch POIs from any Overpass server:\n  " + "\n  ".join(errors)
     if args.optional:
