@@ -36,6 +36,11 @@
       <label><input type="checkbox" id="t-pins" checked> PIN codes (shaded by population density)</label>
       <label><input type="checkbox" id="t-w198"> BBMP wards, 198 (2009)</label>
       <label><input type="checkbox" id="t-w243"> BBMP wards, 243 (2022)</label>
+      <div id="poi-layers" hidden>
+        <h2>Places <span class="note">· OpenStreetMap</span></h2>
+        <div id="poi-toggles"></div>
+        <p class="note" id="poi-zoom-hint">Zoom in to see places.</p>
+      </div>
       <div id="legend" aria-hidden="true">
         <span>Fewer people / km²</span><i></i><span>More</span>
       </div>
@@ -45,6 +50,7 @@
     <footer>
       <a href="https://github.com/ravid-dev/pincode-atlas">Open source on GitHub</a> ·
       Data: Department of Posts, BBMP, KSRSAC via <a href="https://datameet.org">Datameet</a> (CC BY-SA 2.5 IN) ·
+      Places: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors (ODbL) ·
       DIGIPIN algorithm: India Post (Apache-2.0)
     </footer>
   </aside>

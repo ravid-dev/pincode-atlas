@@ -3,7 +3,8 @@
 A static page: no backend, no build step. It reads two files produced by the data pipeline:
 
 - `data/bengaluru.pmtiles`: PIN and ward polygons as vector tiles, fetched by HTTP range requests
-- `data/pins.json`: lookup by PIN (post office, area, wards, population estimate, label point)
+- `data/pins.json`: lookup by PIN (post office, area, wards, population estimate, place counts, label point)
+- `data/poi_categories.json`: place categories, colours and counts (the places themselves are in the tiles)
 
 ## Run locally
 
@@ -18,6 +19,7 @@ make serve        # builds the data, copies it to web/data/, serves http://local
 - PIN polygons shaded by rough population density, with PIN labels
 - BBMP ward overlays (198 wards from 2009, 243 wards from 2022)
 - Click anywhere: PIN, post office, DIGIPIN of that point, wards the PIN overlaps
+- Places from OpenStreetMap from zoom 11: hospitals, pharmacies, schools, supermarkets, petrol pumps, EV charging, each with its own toggle; click a place for its PIN, DIGIPIN and an OpenStreetMap link; the PIN panel counts places per category
 - Search by PIN (`560034`) or DIGIPIN (`4P3JM8KL7C`, hyphens optional)
 - Shareable links: `?pin=560034` selects a PIN; `#map=zoom/lat/lon` keeps the view
 - Works on phones (panel becomes a bottom sheet)
