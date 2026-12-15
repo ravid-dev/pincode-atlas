@@ -12,7 +12,9 @@ Pinned by commit and SHA-256 in [`scripts/sources.json`](../../scripts/sources.j
 | BBMP wards, 198 (2009 delimitation) | BBMP, via [datameet/Municipal_Spatial_Data](https://github.com/datameet/Municipal_Spatial_Data) | CC BY-SA 2.5 India | Includes delimitation-census population per ward |
 | BBMP wards, 243 (2022 delimitation) | KSRSAC, via [datameet/Municipal_Spatial_Data](https://github.com/datameet/Municipal_Spatial_Data) | CC BY-SA 2.5 India | |
 
-Because these inputs are share-alike, the built data files (`data/build/`) are shared under CC BY-SA 2.5 India with the attribution above.
+| Places: hospitals, pharmacies, schools, supermarkets, petrol pumps, EV charging | [OpenStreetMap](https://www.openstreetmap.org) via the Overpass API, fetched at build time (`scripts/fetch_poi.py`) | ODbL 1.0 | Live data; tag mapping in `scripts/poi_categories.json`. Attribution: © OpenStreetMap contributors |
+
+Because these inputs are share-alike, the built data files (`data/build/`) are shared under CC BY-SA 2.5 India with the attribution above, except the places data (`poi.parquet` and the `poi` tile layer), which is shared under the ODbL as OpenStreetMap requires.
 
 ## Planned
 
