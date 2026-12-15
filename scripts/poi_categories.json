@@ -1,0 +1,17 @@
+{
+  "_comment": "Points of interest pulled from OpenStreetMap. Each category lists OSM tag matches (key, regex on the value); an element goes in the first category it matches. Colours are used by the map.",
+  "categories": [
+    {"id": "hospital", "label": "Hospitals", "colour": "#dc2626",
+     "match": [["amenity", "^hospital$"], ["healthcare", "^hospital$"]]},
+    {"id": "pharmacy", "label": "Pharmacies", "colour": "#16a34a",
+     "match": [["amenity", "^pharmacy$"], ["healthcare", "^pharmacy$"], ["shop", "^chemist$"]]},
+    {"id": "school", "label": "Schools", "colour": "#2563eb",
+     "match": [["amenity", "^school$"]]},
+    {"id": "supermarket", "label": "Supermarkets", "colour": "#9333ea",
+     "match": [["shop", "^supermarket$"]]},
+    {"id": "fuel", "label": "Petrol pumps", "colour": "#b45309",
+     "match": [["amenity", "^fuel$"]]},
+    {"id": "ev_charging", "label": "EV charging", "colour": "#0891b2",
+     "match": [["amenity", "^charging_station$"]]}
+  ]
+}

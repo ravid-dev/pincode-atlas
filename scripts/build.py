@@ -6,8 +6,10 @@ Outputs (all static files, no database server):
   wards_198.parquet        GeoParquet: BBMP 198 wards (2009 delimitation) with delimitation-census population
   wards_243.parquet        GeoParquet: BBMP 243 wards (2022)
   pin_ward_overlap.parquet Which wards each PIN overlaps, with area shares
-  pins.json                Small lookup index: PIN -> office, area, centre, wards, rough population estimate
-  bengaluru.pmtiles        Vector tiles with layers: pins, wards_198, wards_243
+  pins.json                Small lookup index: PIN -> office, area, centre, wards, rough population estimate, POI counts
+  poi.parquet              GeoParquet: OpenStreetMap points of interest with the PIN each falls in (if fetched)
+  poi_categories.json      POI category ids, labels, colours and counts, for the map
+  bengaluru.pmtiles        Vector tiles with layers: pins, wards_198, wards_243, poi
 
 Usage: python scripts/build.py [--no-tiles]
 """
@@ -15,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -161,7 +164,88 @@ def population_estimate(ov: pd.DataFrame, wards_198: gpd.GeoDataFrame) -> pd.Dat
     return est.reset_index()
 
 
-def write_lookup(pins: gpd.GeoDataFrame, ov: pd.DataFrame, path: Path) -> None:
+POI_RAW = RAW / "osm_poi_bengaluru.json"
+POI_CATEGORIES = ROOT / "scripts" / "poi_categories.json"
+POI_MINZOOM = 11  # POIs only go into tiles from this zoom; the map shows them from here too
+
+
+def load_categories() -> list[dict]:
+    return json.loads(POI_CATEGORIES.read_text())["categories"]
+
+
+def categorise(tags: dict, categories: list[dict]) -> str | None:
+    """First category whose (key, regex) matches the element's tags, else None."""
+    for cat in categories:
+        for key, rx in cat["match"]:
+            if key in tags and re.search(rx, tags[key]):
+                return cat["id"]
+    return None
+
+
+def parse_overpass(raw: dict, categories: list[dict]) -> gpd.GeoDataFrame:
+    """Overpass JSON -> one row per categorised element, as points."""
+    rows = []
+    for e in raw.get("elements", []):
+        tags = e.get("tags") or {}
+        cat = categorise(tags, categories)
+        if cat is None:
+            continue
+        if e["type"] == "node":
+            lon, lat = e.get("lon"), e.get("lat")
+        else:  # ways and relations come with a centre from "out center"
+            lon, lat = (e.get("center") or {}).get("lon"), (e.get("center") or {}).get("lat")
+        if lon is None or lat is None:
+            continue
+        postcode = re.sub(r"\s", "", tags.get("addr:postcode", ""))
+        rows.append({
+            "osm_id": f"{e['type']}/{e['id']}",
+            "category": cat,
+            "name": (tags.get("name:en") or tags.get("name") or "").strip() or None,
+            "brand": tags.get("brand") or None,
+            "operator": tags.get("operator") or None,
+            "addr_postcode": postcode if re.fullmatch(r"\d{6}", postcode) else None,
+            "lon": float(lon),
+            "lat": float(lat),
+        })
+    df = pd.DataFrame(rows, columns=["osm_id", "category", "name", "brand", "operator", "addr_postcode", "lon", "lat"])
+    df = df.drop_duplicates("osm_id")
+    return gpd.GeoDataFrame(df, geometry=gpd.points_from_xy(df["lon"], df["lat"]), crs=WGS84)
+
+
+def assign_pins(poi: gpd.GeoDataFrame, pins: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """Add the PIN polygon each POI falls in (None if outside all of them) and flag
+    POIs whose own addr:postcode tag disagrees with that PIN."""
+    j = gpd.sjoin(poi, pins[["pin", "geometry"]], how="left", predicate="within")
+    j = j[~j.index.duplicated(keep="first")].drop(columns="index_right")
+    j["pin"] = j["pin"].astype("string")
+    j["postcode_mismatch"] = j["addr_postcode"].notna() & j["pin"].notna() & (j["addr_postcode"] != j["pin"])
+    return gpd.GeoDataFrame(j, geometry="geometry", crs=WGS84)
+
+
+def load_poi(pins: gpd.GeoDataFrame) -> gpd.GeoDataFrame | None:
+    if not POI_RAW.exists():
+        return None
+    poi = parse_overpass(json.loads(POI_RAW.read_text()), load_categories())
+    return assign_pins(poi, pins)
+
+
+def write_poi_geojson(poi: gpd.GeoDataFrame, path: Path) -> None:
+    """Points with a tippecanoe minzoom, so dense POIs never crowd low-zoom tiles."""
+    feats = []
+    for r in poi.itertuples():
+        props = {"category": r.category, "osm_id": r.osm_id}
+        for k in ("name", "brand", "operator", "pin"):
+            v = getattr(r, k)
+            if v is not None and not pd.isna(v):
+                props[k] = str(v)
+        feats.append({"type": "Feature", "tippecanoe": {"minzoom": POI_MINZOOM},
+                      "geometry": {"type": "Point", "coordinates": [round(r.lon, 6), round(r.lat, 6)]},
+                      "properties": props})
+    path.write_text(json.dumps({"type": "FeatureCollection", "features": feats}))
+
+
+def write_lookup(pins: gpd.GeoDataFrame, ov: pd.DataFrame, path: Path,
+                 poi_counts: pd.DataFrame | None = None) -> None:
     wards = (
         ov.sort_values("share_of_pin", ascending=False)
         .groupby(["pin", "ward_set"])
@@ -186,22 +270,29 @@ def write_lookup(pins: gpd.GeoDataFrame, ov: pd.DataFrame, path: Path) -> None:
         for ws in ("bbmp_198", "bbmp_243"):
             if (r.pin, ws) in wards.index:
                 rec[f"wards_{ws}"] = wards.loc[(r.pin, ws)]
+        if poi_counts is not None and r.pin in poi_counts.index:
+            rec["poi"] = {k: int(v) for k, v in poi_counts.loc[r.pin].items() if v}
         out[r.pin] = rec
     path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
 
 
-def build_tiles(layers: dict[str, gpd.GeoDataFrame], out: Path) -> None:
+def build_tiles(layers: dict[str, gpd.GeoDataFrame], out: Path, poi: gpd.GeoDataFrame | None = None) -> None:
     if not shutil.which("tippecanoe"):
         print("  skip    bengaluru.pmtiles (tippecanoe not installed)")
         return
     tmp = BUILD / "_tiles"
     tmp.mkdir(exist_ok=True)
-    args = ["tippecanoe", "-o", str(out), "--force", "-Z", "8", "-z", "14",
+    # -r1 keeps every point at every zoom it appears in (default would thin them out)
+    args = ["tippecanoe", "-o", str(out), "--force", "-Z", "8", "-z", "14", "-r1",
             "--detect-shared-borders", "--coalesce-densest-as-needed", "--quiet"]
     for name, g in layers.items():
         f = tmp / f"{name}.geojson"
         g.to_file(f, driver="GeoJSON")
         args += ["-L", f"{name}:{f}"]
+    if poi is not None and len(poi):
+        f = tmp / "poi.geojson"
+        write_poi_geojson(poi, f)
+        args += ["-L", f"poi:{f}"]
     subprocess.run(args, check=True)
     shutil.rmtree(tmp)
 
@@ -220,19 +311,39 @@ def main() -> int:
     pins = pins.merge(population_estimate(ov, w198), on="pin", how="left")
     pins["population_est"] = pins["population_est"].astype("Int64")
 
+    poi = load_poi(pins)
+    categories = load_categories()
+    poi_counts = None
+    if poi is None:
+        if os.environ.get("POI_REQUIRED"):
+            raise SystemExit(f"POI_REQUIRED is set but {POI_RAW.relative_to(ROOT)} is missing: run scripts/fetch_poi.py")
+        print("  note    no POI file; building without points of interest")
+        for f in ("poi.parquet",):
+            (BUILD / f).unlink(missing_ok=True)
+    else:
+        poi.to_parquet(BUILD / "poi.parquet")
+        poi_counts = (poi.dropna(subset=["pin"]).groupby(["pin", "category"]).size()
+                      .unstack(fill_value=0).reindex(columns=[c["id"] for c in categories], fill_value=0))
+    totals = poi["category"].value_counts() if poi is not None else pd.Series(dtype=int)
+    (BUILD / "poi_categories.json").write_text(json.dumps([
+        {"id": c["id"], "label": c["label"], "colour": c["colour"], "count": int(totals.get(c["id"], 0))}
+        for c in categories
+    ], ensure_ascii=False))
+
     pins.to_parquet(BUILD / "pins.parquet")
     w198.to_parquet(BUILD / "wards_198.parquet")
     w243.to_parquet(BUILD / "wards_243.parquet")
     ov.to_parquet(BUILD / "pin_ward_overlap.parquet", index=False)
-    write_lookup(pins, ov, BUILD / "pins.json")
-    print(f"  wrote   {len(pins)} PINs, {len(w198)} + {len(w243)} wards, {len(ov)} PIN-ward overlaps")
+    write_lookup(pins, ov, BUILD / "pins.json", poi_counts)
+    print(f"  wrote   {len(pins)} PINs, {len(w198)} + {len(w243)} wards, {len(ov)} PIN-ward overlaps"
+          + (f", {len(poi)} POIs ({poi['pin'].notna().sum()} inside a PIN)" if poi is not None else ""))
 
     if not args.no_tiles:
         tile_cols = {"pins": ["pin", "office_name", "area_km2", "population_est", "geometry"],
                      "wards_198": ["ward_no", "ward_name", "population_delim", "geometry"],
                      "wards_243": ["ward_no", "ward_name", "geometry"]}
         build_tiles({"pins": pins[tile_cols["pins"]], "wards_198": w198[tile_cols["wards_198"]],
-                     "wards_243": w243[tile_cols["wards_243"]]}, BUILD / "bengaluru.pmtiles")
+                     "wards_243": w243[tile_cols["wards_243"]]}, BUILD / "bengaluru.pmtiles", poi)
 
     for f in sorted(BUILD.iterdir()):
         if f.is_file():

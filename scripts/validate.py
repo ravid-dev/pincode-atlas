@@ -6,12 +6,14 @@ Checks:
   2. PIN polygons do not overlap each other (beyond digitising slivers)
   3. How much of BBMP (198-ward area) is covered by PIN polygons
   4. PINs on the published BBMP/PIN overlay map vs PINs in our data
+  5. Points of interest: counts per category, share inside a PIN, postcode tag agreement
 
 Exit code is 1 if a hard check (1) fails; the other checks are reported for review.
 Usage: python scripts/validate.py
 """
 from __future__ import annotations
 
+import json
 import sys
 from datetime import date
 from pathlib import Path
@@ -126,6 +128,33 @@ def main() -> int:
         "need checking against India Post's current \"Know Your PIN Code\" boundaries.",
         "",
     ]
+
+    # 5. Points of interest (optional: only if the OSM fetch ran)
+    poi_path = BUILD / "poi.parquet"
+    if poi_path.exists():
+        poi = gpd.read_parquet(poi_path)
+        meta_path = ROOT / "data" / "raw" / "osm_poi_bengaluru.meta.json"
+        osm_ts = json.loads(meta_path.read_text()).get("osm_timestamp") if meta_path.exists() else "unknown"
+        by_cat = poi.groupby("category").agg(
+            total=("osm_id", "size"),
+            in_pin=("pin", lambda s: s.notna().sum()),
+            named=("name", lambda s: s.notna().sum()),
+            with_postcode=("addr_postcode", lambda s: s.notna().sum()),
+            postcode_mismatch=("postcode_mismatch", "sum"),
+        )
+        lines += [
+            "## 5. Points of interest (OpenStreetMap)",
+            "",
+            f"OSM data as of {osm_ts}. A *postcode mismatch* is a place whose own `addr:postcode` tag "
+            "differs from the PIN polygon it sits in: either the tag is wrong, or the 2014 boundary has moved.",
+            "",
+            "| Category | Places | Inside a PIN | Named | Tagged with a postcode | Postcode mismatch |",
+            "|---|---|---|---|---|---|",
+        ]
+        for cat, r in by_cat.iterrows():
+            mm = f"{int(r.postcode_mismatch)} ({r.postcode_mismatch / r.with_postcode:.0%})" if r.with_postcode else "–"
+            lines.append(f"| {cat} | {int(r.total)} | {int(r.in_pin)} | {int(r.named)} | {int(r.with_postcode)} | {mm} |")
+        lines.append("")
 
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text("\n".join(lines))
