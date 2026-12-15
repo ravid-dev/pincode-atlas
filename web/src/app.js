@@ -27,7 +27,7 @@ const HOSPITAL_REGISTRY = POI_BY_ID.hospital?.registry ?? null;
 const REGISTRY_TEXT = {
   confirmed: ["Confirmed", "Listed in the official hospital directory"],
   possible: ["Possible match", "A similar name in the official directory; worth a look"],
-  not_in_registry: ["Not in the registry", "No match in the official directory (may be newer, a clinic, or listed under another name)"],
+  not_in_registry: ["Not in the registry", "No match in the official directory (it may be a clinic or nursing home the directory doesn't list, or be listed under another name)"],
   unnamed: ["Not checked", "No name in OpenStreetMap, so it can't be matched"],
 };
 
