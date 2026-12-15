@@ -19,6 +19,8 @@
 - [ ] Search by locality name
 - [x] GitHub Pages deploy (`.github/workflows/pages.yml`)
 - [x] Places layer from OpenStreetMap: hospitals, pharmacies, schools, supermarkets, petrol pumps, EV charging, with counts per PIN
+- [x] Verify hospitals against the official National Health Portal directory
+- [ ] Verify the other categories against official lists (EV chargers, petrol pumps, Jan Aushadhi pharmacies, UDISE+ schools)
 - [ ] One POI layer: ATMs + bank branches (Overture + OSM)
 
 ## Phase 2 — Location intelligence
