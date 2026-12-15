@@ -13,7 +13,15 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const protocol = new pmtiles.Protocol();
 maplibregl.addProtocol("pmtiles", protocol.tile);
 
-const [style, pins] = await Promise.all([loadBaseStyle(), fetchJSON(new URL("pins.json", DATA_URL))]);
+const [style, pins, poiCategories] = await Promise.all([
+  loadBaseStyle(),
+  fetchJSON(new URL("pins.json", DATA_URL)),
+  fetchJSON(new URL("poi_categories.json", DATA_URL)).catch(() => []),
+]);
+// Only categories that actually have places get a toggle and a layer.
+const POI = poiCategories.filter((c) => c.count > 0);
+const POI_BY_ID = Object.fromEntries(POI.map((c) => [c.id, c]));
+const POI_MINZOOM = 11;
 
 const map = new maplibregl.Map({
   container: "map",
@@ -50,7 +58,8 @@ function addDataLayers() {
   map.addSource("atlas", {
     type: "vector",
     url: "pmtiles://" + new URL("bengaluru.pmtiles", DATA_URL).href,
-    attribution: 'PIN & ward data: Dept. of Posts, BBMP, KSRSAC via <a href="https://datameet.org">Datameet</a> (CC BY-SA 2.5 IN)',
+    attribution: 'PIN & ward data: Dept. of Posts, BBMP, KSRSAC via <a href="https://datameet.org">Datameet</a> (CC BY-SA 2.5 IN)' +
+      (POI.length ? ' · Places © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors (ODbL)' : ""),
   });
   map.addSource("pin-labels", { type: "geojson", data: labelPoints() });
 
@@ -85,6 +94,28 @@ function addDataLayers() {
     filter: ["==", ["get", "pin"], ""],
     paint: { "line-color": "#c2410c", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 2.5, 14, 4] },
   });
+  if (POI.length) {
+    map.addLayer({
+      id: "poi", type: "circle", source: "atlas", "source-layer": "poi", minzoom: POI_MINZOOM,
+      paint: {
+        "circle-color": ["match", ["get", "category"], ...POI.flatMap((c) => [c.id, c.colour]), "#666"],
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 2.5, 14, 5, 17, 8],
+        "circle-stroke-color": "#fff",
+        "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 11, 0.5, 15, 1.5],
+      },
+    });
+    if (hasGlyphs) {
+      map.addLayer({
+        id: "poi-label", type: "symbol", source: "atlas", "source-layer": "poi", minzoom: 16,
+        layout: {
+          "text-field": ["coalesce", ["get", "name"], ["get", "brand"], ""],
+          "text-font": baseFont(false),
+          "text-size": 11, "text-offset": [0, 1.1], "text-anchor": "top", "text-optional": true,
+        },
+        paint: { "text-color": "#374151", "text-halo-color": "#fff", "text-halo-width": 1.2 },
+      });
+    }
+  }
   if (hasGlyphs) {
     map.addLayer({
       id: "pins-label", type: "symbol", source: "pin-labels", minzoom: 10,
@@ -99,15 +130,16 @@ function addDataLayers() {
   }
 }
 
-// Reuse a font the basemap already serves, so the PIN labels' glyphs are guaranteed to exist.
-function baseFont() {
+// Reuse a font the basemap already serves, so label glyphs are guaranteed to exist.
+function baseFont(bold = true) {
+  const all = new Set();
   for (const l of style.layers) {
     const f = l.layout?.["text-font"];
-    if (Array.isArray(f) && f.length && f.every((x) => typeof x === "string")) {
-      return f.find((x) => /bold/i.test(x)) ? [f.find((x) => /bold/i.test(x))] : f;
-    }
+    if (Array.isArray(f) && f.every((x) => typeof x === "string")) f.forEach((x) => all.add(x));
   }
-  return ["Noto Sans Regular"];
+  const fonts = [...all];
+  const pick = fonts.find((x) => (bold ? /bold/i : /regular/i).test(x)) || fonts[0];
+  return [pick || "Noto Sans Regular"];
 }
 
 function labelPoints() {
@@ -124,7 +156,16 @@ function labelPoints() {
 // ---------------------------------------------------------------- interaction
 
 function wireControls() {
-  map.on("click", (e) => showPoint(e.lngLat));
+  map.on("click", (e) => {
+    // A place (POI) under the cursor wins over the PIN polygon beneath it.
+    if (map.getLayer("poi")) {
+      const r = 6;
+      const hit = map.queryRenderedFeatures([[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]], { layers: ["poi"] })[0];
+      if (hit) return renderPlace(hit);
+    }
+    showPoint(e.lngLat);
+  });
+  if (POI.length) setupPoiToggles();
   map.on("mousemove", "pins-fill", () => (map.getCanvas().style.cursor = "pointer"));
   map.on("mouseleave", "pins-fill", () => (map.getCanvas().style.cursor = ""));
 
@@ -220,6 +261,7 @@ function render(lngLat, pin) {
       ${wardList("BBMP wards (198, 2009)", rec.wards_bbmp_198)}
       ${rec.bbmp_coverage != null && rec.bbmp_coverage < 0.95 ? `<p class="warn">Only ${Math.round(rec.bbmp_coverage * 100)}% of this PIN lies inside BBMP.</p>` : ""}
       ${!rec.wards_bbmp_198 && !rec.wards_bbmp_243 ? `<p class="warn">This PIN lies outside BBMP.</p>` : ""}
+      ${poiCounts(rec)}
       ${rec.population_est != null ? `<p class="note">*Rough relative estimate from ward census counts, not a current headcount.</p>` : ""}`;
   } else {
     html = `
@@ -231,6 +273,62 @@ function render(lngLat, pin) {
       </dl>`;
   }
   $("#details").innerHTML = html;
+}
+
+function poiCounts(rec) {
+  if (!POI.length) return "";
+  const items = POI.map((c) => `<li><span class="dot" style="background:${c.colour}"></span>${esc(c.label)}<b>${rec.poi?.[c.id] ?? 0}</b></li>`).join("");
+  return `<div class="wards"><h3>Places in this PIN <span class="note">(OpenStreetMap)</span></h3><ul class="poi-counts">${items}</ul>
+    <p class="note">Counts are what volunteers have mapped so far; coverage varies by area.</p></div>`;
+}
+
+function renderPlace(f) {
+  const p = f.properties;
+  const [lon, lat] = f.geometry.coordinates;
+  const lngLat = new maplibregl.LngLat(lon, lat);
+  marker.setLngLat(lngLat).addTo(map);
+  map.setFilter("pins-selected", ["==", ["get", "pin"], p.pin ?? ""]);
+  const cat = POI_BY_ID[p.category] ?? { label: p.category, colour: "#666" };
+  let digipin = "";
+  try { digipin = digipinEncode(lat, lon); } catch { /* outside DIGIPIN area */ }
+  const title = p.name || p.brand || p.operator || "Unnamed";
+  const pinRow = p.pin && pins[p.pin]
+    ? `<a href="?pin=${p.pin}" data-pin="${p.pin}">${p.pin}</a> · ${esc(pins[p.pin].office)}`
+    : "Outside our PIN boundaries";
+  $("#details").innerHTML = `
+    <p class="poi-kind"><span class="dot" style="background:${cat.colour}"></span>${esc(cat.label)}</p>
+    <p class="pin-title"><strong style="font-size:20px">${esc(title)}</strong></p>
+    ${p.name && (p.brand || p.operator) ? `<p class="office">${esc(p.brand || p.operator)}</p>` : ""}
+    <dl>
+      <dt>PIN</dt><dd>${pinRow}</dd>
+      <dt>DIGIPIN</dt><dd>${digipinRow(digipin)}</dd>
+      <dt>Location</dt><dd>${lat.toFixed(5)}, ${lon.toFixed(5)}</dd>
+    </dl>
+    <p class="note"><a href="https://www.openstreetmap.org/${esc(p.osm_id)}" target="_blank" rel="noopener">View or fix on OpenStreetMap</a></p>`;
+}
+
+function setupPoiToggles() {
+  $("#poi-layers").hidden = false;
+  $("#poi-toggles").innerHTML = POI.map((c) => `
+    <label><input type="checkbox" data-cat="${c.id}" checked>
+      <span class="dot" style="background:${c.colour}"></span>${esc(c.label)}<span class="count">${INDIA_NUMBER.format(c.count)}</span></label>`).join("");
+  const apply = () => {
+    const on = [...document.querySelectorAll("#poi-toggles input:checked")].map((i) => i.dataset.cat);
+    const filter = ["in", ["get", "category"], ["literal", on]];
+    map.setFilter("poi", filter);
+    if (map.getLayer("poi-label")) map.setFilter("poi-label", filter);
+  };
+  $("#poi-toggles").addEventListener("change", apply);
+  const hint = () => ($("#poi-zoom-hint").hidden = map.getZoom() >= POI_MINZOOM);
+  map.on("zoomend", hint);
+  hint();
+  // Clicking the PIN link inside a place's details selects that PIN.
+  $("#details").addEventListener("click", (e) => {
+    const a = e.target.closest("a[data-pin]");
+    if (!a) return;
+    e.preventDefault();
+    selectPin(a.dataset.pin, { fly: false });
+  });
 }
 
 function digipinRow(code) {
