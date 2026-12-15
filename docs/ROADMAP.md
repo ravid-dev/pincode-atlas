@@ -18,12 +18,13 @@
 - [x] Search by PIN and DIGIPIN
 - [ ] Search by locality name
 - [x] GitHub Pages deploy (`.github/workflows/pages.yml`)
+- [x] Places layer from OpenStreetMap: hospitals, pharmacies, schools, supermarkets, petrol pumps, EV charging, with counts per PIN
 - [ ] One POI layer: ATMs + bank branches (Overture + OSM)
 
 ## Phase 2 — Location intelligence
 - [ ] Population estimates per PIN
 - [ ] Upload-your-own CSV (in-browser), coverage and gap view per PIN
-- [ ] More layers: hospitals, pharmacies, schools, EV chargers
+- [x] More layers: hospitals, pharmacies, schools, supermarkets, petrol pumps, EV chargers (OSM)
 - [ ] Export results as CSV/GeoJSON
 
 ## Phase 3 — National + library
