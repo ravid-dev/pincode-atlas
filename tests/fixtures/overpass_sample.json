@@ -1,0 +1,17 @@
+{
+  "version": 0.6,
+  "osm3s": {"timestamp_osm_base": "2026-12-15T00:00:00Z", "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."},
+  "elements": [
+    {"type": "node", "id": 1, "lat": 12.9352, "lon": 77.6245, "tags": {"amenity": "pharmacy", "name": "Sample Pharmacy", "addr:postcode": "560034"}},
+    {"type": "node", "id": 2, "lat": 12.9360, "lon": 77.6250, "tags": {"shop": "chemist", "amenity": "pharmacy", "name": "Chemist and Pharmacy"}},
+    {"type": "way", "id": 3, "center": {"lat": 12.9300, "lon": 77.6300}, "tags": {"amenity": "hospital", "name": "Sample Hospital", "addr:postcode": "560 095"}},
+    {"type": "way", "id": 4, "center": {"lat": 12.9710, "lon": 77.5940}, "tags": {"amenity": "school", "name:en": "Sample School", "name": "ಮಾದರಿ ಶಾಲೆ"}},
+    {"type": "node", "id": 5, "lat": 12.9716, "lon": 77.5946, "tags": {"amenity": "fuel", "brand": "Indian Oil"}},
+    {"type": "node", "id": 6, "lat": 12.9720, "lon": 77.5950, "tags": {"amenity": "charging_station", "operator": "BESCOM"}},
+    {"type": "relation", "id": 7, "center": {"lat": 12.9340, "lon": 77.6200}, "tags": {"shop": "supermarket", "name": "Sample Mart"}},
+    {"type": "node", "id": 8, "lat": 12.9350, "lon": 77.6240, "tags": {"amenity": "cafe", "name": "Not a POI we want"}},
+    {"type": "node", "id": 9, "lat": 13.5000, "lon": 78.5000, "tags": {"amenity": "hospital", "name": "Far outside every PIN"}},
+    {"type": "way", "id": 10, "tags": {"amenity": "school", "name": "No centre returned"}},
+    {"type": "node", "id": 11, "lat": 12.9355, "lon": 77.6248, "tags": {"healthcare": "hospital", "name": "Healthcare-tagged hospital"}}
+  ]
+}
