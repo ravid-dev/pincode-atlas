@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import geopandas as gpd
+import pandas as pd
 import pytest
 from shapely.geometry import box
 
@@ -93,3 +94,46 @@ def test_slivers_are_dropped():
 ])
 def test_clean_office_name(raw, clean):
     assert build.clean_office_name(raw) == clean
+
+
+# ---------------------------------------------------------------- points of interest
+
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "overpass_sample.json"
+
+
+def test_categorise_first_match_wins():
+    cats = build.load_categories()
+    assert build.categorise({"amenity": "hospital"}, cats) == "hospital"
+    assert build.categorise({"healthcare": "hospital"}, cats) == "hospital"
+    assert build.categorise({"shop": "chemist", "amenity": "pharmacy"}, cats) == "pharmacy"
+    assert build.categorise({"amenity": "charging_station"}, cats) == "ev_charging"
+    assert build.categorise({"amenity": "cafe"}, cats) is None
+    assert build.categorise({"amenity": "fuel_station"}, cats) is None  # regex is anchored
+
+
+def test_parse_overpass_sample():
+    import json
+    poi = build.parse_overpass(json.loads(FIXTURE.read_text()), build.load_categories()).set_index("osm_id")
+    # cafe and the way without a centre are dropped
+    assert "node/8" not in poi.index and "way/10" not in poi.index
+    assert len(poi) == 9
+    assert poi.loc["way/4", "name"] == "Sample School"  # prefers name:en
+    assert poi.loc["way/3", "addr_postcode"] == "560095"  # spaces removed
+    assert poi.loc["relation/7", "category"] == "supermarket"
+    assert poi.loc["node/6", "operator"] == "BESCOM"
+
+
+def test_assign_pins_and_postcode_check():
+    import json
+    pins = gpd.GeoDataFrame(
+        {"pin": ["560034", "560001"]},
+        geometry=[box(77.61, 12.92, 77.64, 12.95), box(77.58, 12.96, 77.61, 12.99)],
+        crs=build.WGS84,
+    )
+    poi = build.parse_overpass(json.loads(FIXTURE.read_text()), build.load_categories())
+    a = build.assign_pins(poi, pins).set_index("osm_id")
+    assert len(a) == len(poi)  # no duplicates from the join
+    assert a.loc["node/1", "pin"] == "560034" and not a.loc["node/1", "postcode_mismatch"]
+    assert a.loc["way/3", "pin"] == "560034" and a.loc["way/3", "postcode_mismatch"]  # tagged 560095
+    assert a.loc["node/5", "pin"] == "560001"
+    assert pd.isna(a.loc["node/9", "pin"])  # outside every PIN
